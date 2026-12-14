@@ -11,6 +11,7 @@ public sealed class FinancialDbContext(DbContextOptions<FinancialDbContext> opti
     public DbSet<HouseholdMember> HouseholdMembers => Set<HouseholdMember>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<RecurringExpense> RecurringExpenses => Set<RecurringExpense>();
     public DbSet<Income> Incomes => Set<Income>();
     public DbSet<Budget> Budgets => Set<Budget>();
     public DbSet<SavingsGoal> SavingsGoals => Set<SavingsGoal>();

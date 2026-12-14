@@ -10,6 +10,7 @@ public sealed record AuthSessionResponse(
     string AccessToken,
     DateTimeOffset AccessTokenExpiresAt,
     string RefreshToken,
+    DateTimeOffset RefreshTokenExpiresAt,
     AuthUserResponse User);
 
 public enum AuthFailure

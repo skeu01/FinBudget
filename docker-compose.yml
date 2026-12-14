@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    networks:
+      - app
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-familyfinance}
       POSTGRES_USER: ${POSTGRES_USER:-familyfinance}
@@ -30,13 +32,14 @@ services:
       Authentication__Jwt__Audience: ${JWT_AUDIENCE:-FamilyFinance.Client}
       Authentication__Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
       Authentication__Jwt__AccessTokenMinutes: ${JWT_ACCESS_TOKEN_MINUTES:-15}
+      ForwardedHeaders__KnownProxies: 172.30.247.10
       Database__ApplyMigrationsOnStartup: "true"
       ReceiptOcr__Provider: ${OCR_PROVIDER:-Tesseract}
       ReceiptOcr__StoragePath: /app/data/receipts
       ReceiptOcr__AzureEndpoint: ${OCR_AZURE_ENDPOINT:-}
       ReceiptOcr__AzureApiKey: ${OCR_AZURE_API_KEY:-}
-    ports:
-      - "${API_PORT:-8080}:8080"
+    networks:
+      - app
     volumes:
       - receipt_data:/app/data/receipts
     depends_on:
@@ -51,10 +54,34 @@ services:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
     restart: unless-stopped
     ports:
-      - "${FRONTEND_PORT:-8081}:80"
+      - "${FRONTEND_PORT:-8443}:443"
+    volumes:
+      - ./certs:/etc/nginx/certs
+    command:
+      - /bin/sh
+      - -c
+      - |
+        if [ ! -s /etc/nginx/certs/tls.crt ] || [ ! -s /etc/nginx/certs/tls.key ]; then
+          openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+            -keyout /etc/nginx/certs/tls.key \
+            -out /etc/nginx/certs/tls.crt \
+            -subj "/CN=localhost" \
+            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+          chmod 600 /etc/nginx/certs/tls.key
+        fi
+        exec nginx -g "daemon off;"
+    networks:
+      app:
+        ipv4_address: 172.30.247.10
     depends_on:
       - api
 
 volumes:
   postgres_data:
   receipt_data:
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: 172.30.247.0/24

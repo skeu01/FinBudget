@@ -1,0 +1,57 @@
+@baseUrl = https://localhost:7001
+@householdId = REPLACE_WITH_HOUSEHOLD_ID
+@categoryId = REPLACE_WITH_EXPENSE_CATEGORY_ID
+@recurringExpenseId = REPLACE_WITH_RECURRING_EXPENSE_ID
+@accessToken = REPLACE_WITH_ACCESS_TOKEN
+
+### List recurring expenses
+GET {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses
+Authorization: Bearer {{accessToken}}
+
+### Get a recurring expense
+GET {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses/{{recurringExpenseId}}
+Authorization: Bearer {{accessToken}}
+
+### Create a monthly recurring expense
+POST {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categoryId}}",
+  "amount": 59.99,
+  "currencyCode": "EUR",
+  "frequency": "Monthly",
+  "startDate": "2026-01-31",
+  "endDate": null,
+  "description": "Internet subscription",
+  "merchant": "Example ISP"
+}
+
+### Update future occurrences
+PUT {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses/{{recurringExpenseId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categoryId}}",
+  "amount": 64.99,
+  "currencyCode": "EUR",
+  "frequency": "Monthly",
+  "startDate": "2026-01-31",
+  "endDate": null,
+  "description": "Internet subscription",
+  "merchant": "Example ISP"
+}
+
+### Pause generation
+POST {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses/{{recurringExpenseId}}/pause
+Authorization: Bearer {{accessToken}}
+
+### Resume generation
+POST {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses/{{recurringExpenseId}}/resume
+Authorization: Bearer {{accessToken}}
+
+### Finish the schedule
+POST {{baseUrl}}/api/v1/households/{{householdId}}/recurring-expenses/{{recurringExpenseId}}/finish
+Authorization: Bearer {{accessToken}}

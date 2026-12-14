@@ -552,7 +552,8 @@ public sealed class FinancialApiService(FinancialDbContext db) : IFinancialApiSe
         new(member.Id, user.Id, user.Email.Value, user.DisplayName, member.Role.ToString(), member.Status.ToString(), member.JoinedAt);
     private static CategoryResponse Map(Category x) => new(x.Id, x.ParentCategoryId, x.Name, x.Kind.ToString(), x.IsActive, x.SortOrder);
     private static ExpenseResponse Map(Expense x) =>
-        new(x.Id, x.CategoryId, x.Amount.Amount, x.Amount.Currency.Value, x.OccurredOn, x.Description, x.Merchant, x.Notes, x.CreatedByMemberId, x.Items);
+        new(x.Id, x.CategoryId, x.Amount.Amount, x.Amount.Currency.Value, x.OccurredOn, x.Description, x.Merchant, x.Notes,
+            x.CreatedByMemberId, x.Items, x.RecurringExpenseId);
     private static IncomeResponse Map(Income x) =>
         new(x.Id, x.CategoryId, x.Amount.Amount, x.Amount.Currency.Value, x.OccurredOn, x.Description, x.Source, x.Notes, x.CreatedByMemberId);
     private static BudgetResponse Map(Budget x, decimal spent) =>

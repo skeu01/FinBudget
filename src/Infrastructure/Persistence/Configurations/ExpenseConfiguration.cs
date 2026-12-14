@@ -21,7 +21,12 @@ public sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.HasIndex(expense => new { expense.HouseholdId, expense.OccurredOn });
         builder.HasIndex(expense => new { expense.HouseholdId, expense.CategoryId, expense.OccurredOn });
         builder.HasIndex(expense => new { expense.HouseholdId, expense.CreatedByMemberId, expense.OccurredOn });
+        builder.HasIndex(expense => new { expense.RecurringExpenseId, expense.RecurringOccurrenceOn })
+            .IsUnique()
+            .HasDatabaseName("ux_expenses_recurring_schedule_occurrence")
+            .HasFilter("\"RecurringExpenseId\" IS NOT NULL AND \"RecurringOccurrenceOn\" IS NOT NULL");
         builder.Property(expense => expense.OccurredOn).IsRequired();
+        builder.Property(expense => expense.RecurringOccurrenceOn).HasColumnType("date");
         builder.Property(expense => expense.Description).HasMaxLength(2000);
         builder.Property(expense => expense.Items)
             .HasConversion(
@@ -42,7 +47,13 @@ public sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(expense => expense.DeletedAt);
         builder.OwnsOne(expense => expense.Amount, money => money.ConfigureMoney("amount"));
         builder.Navigation(expense => expense.Amount).IsRequired();
-        builder.ToTable(table => table.HasCheckConstraint("ck_expenses_amount_positive", "\"amount_amount\" > 0"));
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint("ck_expenses_amount_positive", "\"amount_amount\" > 0");
+            table.HasCheckConstraint("ck_expenses_recurring_link_pair",
+                "(\"RecurringExpenseId\" IS NULL AND \"RecurringOccurrenceOn\" IS NULL) OR " +
+                "(\"RecurringExpenseId\" IS NOT NULL AND \"RecurringOccurrenceOn\" IS NOT NULL)");
+        });
         builder.ConfigureHouseholdScope(nameof(Expense.HouseholdId));
         builder.HasOne<Category>()
             .WithMany()
@@ -53,6 +64,11 @@ public sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
             .WithMany()
             .HasForeignKey(expense => new { expense.HouseholdId, expense.CreatedByMemberId })
             .HasPrincipalKey(member => new { member.HouseholdId, member.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<RecurringExpense>()
+            .WithMany()
+            .HasForeignKey(expense => new { expense.HouseholdId, expense.RecurringExpenseId })
+            .HasPrincipalKey(recurringExpense => new { recurringExpense.HouseholdId, recurringExpense.Id })
             .OnDelete(DeleteBehavior.Restrict);
     }
 

@@ -8,6 +8,8 @@ import type {
   Household,
   Income,
   ReceiptOcr,
+  RecurringExpense,
+  RecurringExpenseFrequency,
   SavingsGoal,
   User,
 } from '../types/finance'
@@ -117,6 +119,31 @@ export const financeApi = {
     body.append('file', file)
     return api.post<ReceiptOcr>(householdPath(householdId, 'receipts'), body)
   },
+  recurringExpenses: (householdId: string) =>
+    api.get<RecurringExpense[]>(householdPath(householdId, 'recurring-expenses')),
+  saveRecurringExpense: (
+    householdId: string,
+    payload: {
+      categoryId: string
+      amount: number
+      currencyCode: string
+      frequency: RecurringExpenseFrequency
+      startDate: string
+      endDate: string | null
+      description: string | null
+      merchant: string | null
+    },
+    id?: string,
+  ) =>
+    id
+      ? api.put<RecurringExpense>(`${householdPath(householdId, 'recurring-expenses')}/${id}`, payload)
+      : api.post<RecurringExpense>(householdPath(householdId, 'recurring-expenses'), payload),
+  pauseRecurringExpense: (householdId: string, id: string) =>
+    api.post<RecurringExpense>(`${householdPath(householdId, 'recurring-expenses')}/${id}/pause`),
+  resumeRecurringExpense: (householdId: string, id: string) =>
+    api.post<RecurringExpense>(`${householdPath(householdId, 'recurring-expenses')}/${id}/resume`),
+  finishRecurringExpense: (householdId: string, id: string) =>
+    api.post<RecurringExpense>(`${householdPath(householdId, 'recurring-expenses')}/${id}/finish`),
 }
 
 export const userApi = {

@@ -42,7 +42,24 @@ public sealed record ExpenseResponse(
     string? Merchant,
     string? Notes,
     Guid CreatedByMemberId,
-    IReadOnlyList<Domain.ValueObjects.ExpenseItem>? Items);
+    IReadOnlyList<Domain.ValueObjects.ExpenseItem>? Items,
+    Guid? RecurringExpenseId = null);
+
+/// <summary>Gasto recurrente programado para un hogar.</summary>
+public sealed record RecurringExpenseResponse(
+    Guid Id,
+    Guid HouseholdId,
+    Guid CategoryId,
+    decimal Amount,
+    string CurrencyCode,
+    string Frequency,
+    DateOnly StartDate,
+    DateOnly NextOccurrenceOn,
+    DateOnly? EndDate,
+    string Status,
+    string? Description,
+    string? Merchant,
+    DateTimeOffset CreatedAt);
 
 /// <summary>Ingreso registrado en un hogar.</summary>
 public sealed record IncomeResponse(

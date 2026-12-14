@@ -44,13 +44,29 @@ public sealed class EfAuthenticationRepository(FinancialDbContext dbContext) : I
             token => token.TokenHash == tokenHash,
             cancellationToken);
 
-    public async Task<IReadOnlyList<RefreshToken>> FindActiveRefreshTokensAsync(
-        Guid userId,
+    public Task<DateTimeOffset?> FindRefreshTokenFamilyCreatedAtAsync(
+        Guid familyId,
+        CancellationToken cancellationToken) =>
+        dbContext.RefreshTokens
+            .Where(token => token.FamilyId == familyId)
+            .Select(token => (DateTimeOffset?)token.CreatedAt)
+            .MinAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<RefreshToken>> FindActiveRefreshTokensInFamilyAsync(
+        Guid familyId,
         DateTimeOffset now,
         CancellationToken cancellationToken) =>
         await dbContext.RefreshTokens
-            .Where(token => token.UserId == userId && token.RevokedAt == null && token.ExpiresAt > now)
+            .Where(token => token.FamilyId == familyId && token.RevokedAt == null && token.ExpiresAt > now)
             .ToListAsync(cancellationToken);
+
+    public Task<bool> HasActiveRefreshTokenFamilyAsync(
+        Guid familyId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        dbContext.RefreshTokens.AnyAsync(
+            token => token.FamilyId == familyId && token.RevokedAt == null && token.ExpiresAt > now,
+            cancellationToken);
 
     public Task AddRefreshTokenAsync(
         RefreshToken refreshToken,

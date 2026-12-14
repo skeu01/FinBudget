@@ -144,12 +144,25 @@ namespace Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("OccurredOn")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("RecurringExpenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("RecurringOccurrenceOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("HouseholdId", "OccurredOn");
+
+                    b.HasIndex("HouseholdId", "RecurringExpenseId");
+
+                    b.HasIndex("RecurringExpenseId", "RecurringOccurrenceOn")
+                        .IsUnique()
+                        .HasDatabaseName("ux_expenses_recurring_schedule_occurrence")
+                        .HasFilter("\"RecurringExpenseId\" IS NOT NULL AND \"RecurringOccurrenceOn\" IS NOT NULL");
 
                     b.HasIndex("HouseholdId", "CategoryId", "OccurredOn");
 
@@ -158,6 +171,8 @@ namespace Infrastructure.Persistence.Migrations
                     b.ToTable("expenses", "finance", t =>
                         {
                             t.HasCheckConstraint("ck_expenses_amount_positive", "\"amount_amount\" > 0");
+
+                            t.HasCheckConstraint("ck_expenses_recurring_link_pair", "(\"RecurringExpenseId\" IS NULL AND \"RecurringOccurrenceOn\" IS NULL) OR (\"RecurringExpenseId\" IS NOT NULL AND \"RecurringOccurrenceOn\" IS NOT NULL)");
                         });
                 });
 
@@ -414,6 +429,71 @@ namespace Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_receipts_single_transaction", "\"ExpenseId\" IS NULL OR \"IncomeId\" IS NULL");
 
                             t.HasCheckConstraint("ck_receipts_size_positive", "\"SizeBytes\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.RecurringExpense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AnchorDayOfMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByMemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Merchant")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateOnly>("NextOccurrenceOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId", "CategoryId");
+
+                    b.HasIndex("HouseholdId", "CreatedByMemberId");
+
+                    b.HasIndex("HouseholdId", "Status", "NextOccurrenceOn");
+
+                    b.ToTable("recurring_expenses", "finance", t =>
+                        {
+                            t.HasCheckConstraint("ck_recurring_expenses_amount_positive", "\"amount_amount\" > 0");
+
+                            t.HasCheckConstraint("ck_recurring_expenses_anchor_day", "\"AnchorDayOfMonth\" BETWEEN 1 AND 31");
+
+                            t.HasCheckConstraint("ck_recurring_expenses_dates", "\"EndDate\" IS NULL OR \"EndDate\" >= \"StartDate\"");
                         });
                 });
 
@@ -713,6 +793,12 @@ namespace Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Domain.Entities.RecurringExpense", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId", "RecurringExpenseId")
+                        .HasPrincipalKey("HouseholdId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.OwnsOne("Domain.ValueObjects.Money", "Amount", b1 =>
                         {
                             b1.Property<Guid>("ExpenseId")
@@ -883,6 +969,73 @@ namespace Infrastructure.Persistence.Migrations
                         .HasForeignKey("HouseholdId", "UploadedByMemberId")
                         .HasPrincipalKey("HouseholdId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Domain.Entities.RecurringExpense", b =>
+                {
+                    b.HasOne("Domain.Entities.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Category", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId", "CategoryId")
+                        .HasPrincipalKey("HouseholdId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.HouseholdMember", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId", "CreatedByMemberId")
+                        .HasPrincipalKey("HouseholdId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.OwnsOne("Domain.ValueObjects.Money", "Amount", b1 =>
+                        {
+                            b1.Property<Guid>("RecurringExpenseId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<decimal>("Amount")
+                                .HasPrecision(14, 2)
+                                .HasColumnType("numeric(14,2)")
+                                .HasColumnName("amount_amount");
+
+                            b1.HasKey("RecurringExpenseId");
+
+                            b1.ToTable("recurring_expenses", "finance");
+
+                            b1.WithOwner()
+                                .HasForeignKey("RecurringExpenseId");
+
+                            b1.OwnsOne("Domain.ValueObjects.CurrencyCode", "Currency", b2 =>
+                                {
+                                    b2.Property<Guid>("MoneyRecurringExpenseId")
+                                        .HasColumnType("uuid");
+
+                                    b2.Property<string>("Value")
+                                        .IsRequired()
+                                        .HasMaxLength(3)
+                                        .IsUnicode(false)
+                                        .HasColumnType("character varying(3)")
+                                        .HasColumnName("amount_currency");
+
+                                    b2.HasKey("MoneyRecurringExpenseId");
+
+                                    b2.ToTable("recurring_expenses", "finance");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("MoneyRecurringExpenseId");
+                                });
+
+                            b1.Navigation("Currency")
+                                .IsRequired();
+                        });
+
+                    b.Navigation("Amount")
                         .IsRequired();
                 });
 

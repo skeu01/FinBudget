@@ -12,7 +12,7 @@ public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options) : IAccess
 {
     private readonly JwtOptions _options = options.Value;
 
-    public IssuedAccessToken Issue(User user, DateTimeOffset now)
+    public IssuedAccessToken Issue(User user, Guid sessionId, DateTimeOffset now)
     {
         var expiresAt = now.AddMinutes(_options.AccessTokenMinutes);
         var claims = new List<Claim>
@@ -20,6 +20,7 @@ public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options) : IAccess
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(JwtRegisteredClaimNames.Email, user.Email.Value),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+            new("session_id", sessionId.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.DisplayName),
             new(ClaimTypes.Role, user.Role.ToString())

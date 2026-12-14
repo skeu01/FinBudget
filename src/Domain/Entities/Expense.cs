@@ -19,7 +19,9 @@ public sealed class Expense : Entity, IHouseholdScoped
         string? description = null,
         string? merchant = null,
         string? notes = null,
-        IReadOnlyList<ExpenseItem>? items = null)
+        IReadOnlyList<ExpenseItem>? items = null,
+        Guid? recurringExpenseId = null,
+        DateOnly? recurringOccurrenceOn = null)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(householdId, Guid.Empty);
         ArgumentOutOfRangeException.ThrowIfEqual(categoryId, Guid.Empty);
@@ -39,6 +41,10 @@ public sealed class Expense : Entity, IHouseholdScoped
         Merchant = NormalizeOptional(merchant);
         Notes = NormalizeOptional(notes);
         Items = NormalizeItems(items);
+        if (recurringExpenseId.HasValue != recurringOccurrenceOn.HasValue)
+            throw new ArgumentException("A recurring expense link requires both a schedule and occurrence date.");
+        RecurringExpenseId = recurringExpenseId;
+        RecurringOccurrenceOn = recurringOccurrenceOn;
         CreatedAt = DateTimeOffset.UtcNow;
     }
 
@@ -59,6 +65,10 @@ public sealed class Expense : Entity, IHouseholdScoped
     public string? Notes { get; private set; }
 
     public List<ExpenseItem>? Items { get; private set; }
+
+    public Guid? RecurringExpenseId { get; private set; }
+
+    public DateOnly? RecurringOccurrenceOn { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

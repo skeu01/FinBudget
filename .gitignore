@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !frontend/.env.example
+/certs/
 
 # Build output and dependencies
 **/bin/
@@ -20,3 +21,4 @@ src/Presentation/App_Data/
 *.user
 *.suo
 *.log
+.fake

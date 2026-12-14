@@ -13,8 +13,15 @@ public interface IAuthenticationRepository
 
     Task<RefreshToken?> FindRefreshTokenAsync(string tokenHash, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<RefreshToken>> FindActiveRefreshTokensAsync(
-        Guid userId,
+    Task<DateTimeOffset?> FindRefreshTokenFamilyCreatedAtAsync(Guid familyId, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RefreshToken>> FindActiveRefreshTokensInFamilyAsync(
+        Guid familyId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    Task<bool> HasActiveRefreshTokenFamilyAsync(
+        Guid familyId,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

@@ -15,7 +15,6 @@ namespace Presentation.Controllers;
 public sealed class AuthController(IAuthenticationService authenticationService) : ControllerBase
 {
     private const string RefreshCookieName = "__Host-family-finance-refresh";
-    private static readonly TimeSpan RefreshCookieLifetime = TimeSpan.FromDays(30);
 
     /// <summary>Registra una cuenta.</summary>
     [AllowAnonymous]
@@ -43,7 +42,7 @@ public sealed class AuthController(IAuthenticationService authenticationService)
         var result = await authenticationService.LoginAsync(
             new LoginCommand(request.Email, request.Password), cancellationToken);
         if (!result.Succeeded || result.Session is null) return Unauthorized();
-        SetRefreshCookie(result.Session.RefreshToken);
+        SetRefreshCookie(result.Session.RefreshToken, result.Session.RefreshTokenExpiresAt);
         return Ok(ToResponse(result.Session));
     }
 
@@ -61,7 +60,7 @@ public sealed class AuthController(IAuthenticationService authenticationService)
             DeleteRefreshCookie();
             return Unauthorized();
         }
-        SetRefreshCookie(result.Session.RefreshToken);
+        SetRefreshCookie(result.Session.RefreshToken, result.Session.RefreshTokenExpiresAt);
         return Ok(ToResponse(result.Session));
     }
 
@@ -94,7 +93,14 @@ public sealed class AuthController(IAuthenticationService authenticationService)
         new(session.AccessToken, session.AccessTokenExpiresAt,
             new AuthenticatedUserResponse(session.User.Id, session.User.Email, session.User.DisplayName, session.User.Role));
 
-    private void SetRefreshCookie(string token) =>
+    private void SetRefreshCookie(string token, DateTimeOffset expiresAt)
+    {
+        var maxAge = expiresAt - DateTimeOffset.UtcNow;
+        if (maxAge < TimeSpan.Zero)
+        {
+            maxAge = TimeSpan.Zero;
+        }
+
         Response.Cookies.Append(RefreshCookieName, token, new CookieOptions
         {
             HttpOnly = true,
@@ -102,8 +108,10 @@ public sealed class AuthController(IAuthenticationService authenticationService)
             SameSite = SameSiteMode.Strict,
             Path = "/",
             IsEssential = true,
-            MaxAge = RefreshCookieLifetime
+            Expires = expiresAt,
+            MaxAge = maxAge
         });
+    }
 
     private void DeleteRefreshCookie() =>
         Response.Cookies.Delete(RefreshCookieName, new CookieOptions

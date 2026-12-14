@@ -6,6 +6,8 @@ using Infrastructure.Persistence.Contexts;
 using Presentation.Middleware;
 using Presentation.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using System.Threading.RateLimiting;
 using System.Text.Json.Serialization;
 
@@ -27,7 +29,24 @@ builder.Services.AddHttpClient("ReceiptOcrAzure", client =>
     client.Timeout = TimeSpan.FromSeconds(100));
 builder.Services.AddReceiptOcr(builder.Configuration);
 builder.Services.AddScoped<IFinancialApiService, FinancialApiService>();
+builder.Services.AddScoped<IRecurringExpenseService, RecurringExpenseService>();
+builder.Services.AddScoped<RecurringExpenseProcessor>();
+builder.Services.AddHostedService<RecurringExpenseBackgroundService>();
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    var trustedProxy = builder.Configuration["ForwardedHeaders:KnownProxies"];
+    if (!string.IsNullOrWhiteSpace(trustedProxy))
+    {
+        if (!IPAddress.TryParse(trustedProxy, out var proxyAddress))
+        {
+            throw new InvalidOperationException("ForwardedHeaders:KnownProxies must be a valid IP address.");
+        }
+
+        options.KnownProxies.Add(proxyAddress);
+    }
+});
 builder.Services.AddAuthorization(options =>
 {
     foreach (var permission in new[]
@@ -71,6 +90,7 @@ if (builder.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 }
 
 app.UseExceptionHandler();
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseRateLimiter();
 app.UseAuthentication();

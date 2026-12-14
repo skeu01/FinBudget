@@ -11,8 +11,8 @@ public sealed class AuthenticationService(
     IPasswordHasher passwordHasher,
     IAccessTokenIssuer accessTokenIssuer) : IAuthenticationService
 {
-    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(30);
-    private static readonly TimeSpan AccessTokenLifetimeLimit = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan RefreshSessionLifetime = TimeSpan.FromHours(8);
+    private static readonly TimeSpan AccessTokenLifetimeLimit = TimeSpan.FromMinutes(15);
 
     public async Task<AuthOperationResult> RegisterAsync(
         RegisterUserCommand command,
@@ -90,16 +90,19 @@ public sealed class AuthenticationService(
 
         var now = DateTimeOffset.UtcNow;
         var rawRefreshToken = CreateRefreshToken();
+        var familyId = Guid.NewGuid();
+        var refreshTokenExpiresAt = now.Add(RefreshSessionLifetime);
         var refreshToken = new RefreshToken(
             user.Id,
-            Guid.NewGuid(),
+            familyId,
             HashRefreshToken(rawRefreshToken),
             now,
-            now.Add(RefreshTokenLifetime));
+            refreshTokenExpiresAt);
         await repository.AddRefreshTokenAsync(refreshToken, cancellationToken);
         await repository.SaveChangesAsync(cancellationToken);
 
-        return AuthOperationResult.Success(CreateSession(user, rawRefreshToken, now));
+        return AuthOperationResult.Success(CreateSession(
+            user, familyId, rawRefreshToken, refreshTokenExpiresAt, now));
     }
 
     public async Task<AuthOperationResult> RefreshAsync(
@@ -119,12 +122,25 @@ public sealed class AuthenticationService(
             return AuthOperationResult.Fail(AuthFailure.InvalidRefreshToken);
         }
 
+        var familyCreatedAt = await repository.FindRefreshTokenFamilyCreatedAtAsync(
+            current.FamilyId, cancellationToken);
+        if (familyCreatedAt is null)
+        {
+            return AuthOperationResult.Fail(AuthFailure.InvalidRefreshToken);
+        }
+
+        var refreshSessionExpiresAt = familyCreatedAt.Value.Add(RefreshSessionLifetime);
+        if (current.ExpiresAt < refreshSessionExpiresAt)
+        {
+            refreshSessionExpiresAt = current.ExpiresAt;
+        }
+
         if (!current.IsActive(now))
         {
             if (current.RevokedAt.HasValue)
             {
-                foreach (var activeToken in await repository.FindActiveRefreshTokensAsync(
-                             current.UserId,
+                foreach (var activeToken in await repository.FindActiveRefreshTokensInFamilyAsync(
+                             current.FamilyId,
                              now,
                              cancellationToken))
                 {
@@ -134,6 +150,20 @@ public sealed class AuthenticationService(
                 await repository.SaveChangesAsync(cancellationToken);
             }
 
+            return AuthOperationResult.Fail(AuthFailure.InvalidRefreshToken);
+        }
+
+        if (refreshSessionExpiresAt <= now)
+        {
+            foreach (var activeToken in await repository.FindActiveRefreshTokensInFamilyAsync(
+                         current.FamilyId,
+                         now,
+                         cancellationToken))
+            {
+                activeToken.Revoke(now);
+            }
+
+            await repository.SaveChangesAsync(cancellationToken);
             return AuthOperationResult.Fail(AuthFailure.InvalidRefreshToken);
         }
 
@@ -153,13 +183,14 @@ public sealed class AuthenticationService(
             current.FamilyId,
             replacementHash,
             now,
-            now.Add(RefreshTokenLifetime));
+            refreshSessionExpiresAt);
         if (!await repository.SaveRefreshTokenRotationAsync(current, replacementToken, cancellationToken))
         {
             return AuthOperationResult.Fail(AuthFailure.InvalidRefreshToken);
         }
 
-        return AuthOperationResult.Success(CreateSession(user, replacementRawToken, now));
+        return AuthOperationResult.Success(CreateSession(
+            user, current.FamilyId, replacementRawToken, refreshSessionExpiresAt, now));
     }
 
     public async Task LogoutAsync(string? rawRefreshToken, CancellationToken cancellationToken)
@@ -172,12 +203,18 @@ public sealed class AuthenticationService(
         var token = await repository.FindRefreshTokenAsync(
             HashRefreshToken(rawRefreshToken),
             cancellationToken);
-        if (token is null || token.RevokedAt.HasValue)
+        if (token is null)
         {
             return;
         }
 
-        token.Revoke(DateTimeOffset.UtcNow);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var activeToken in await repository.FindActiveRefreshTokensInFamilyAsync(
+                     token.FamilyId, now, cancellationToken))
+        {
+            activeToken.Revoke(now);
+        }
+
         await repository.SaveChangesAsync(cancellationToken);
     }
 
@@ -189,9 +226,14 @@ public sealed class AuthenticationService(
         return user is { Status: UserStatus.Active } ? ToResponse(user) : null;
     }
 
-    private AuthSessionResponse CreateSession(User user, string rawRefreshToken, DateTimeOffset now)
+    private AuthSessionResponse CreateSession(
+        User user,
+        Guid familyId,
+        string rawRefreshToken,
+        DateTimeOffset refreshTokenExpiresAt,
+        DateTimeOffset now)
     {
-        var accessToken = accessTokenIssuer.Issue(user, now);
+        var accessToken = accessTokenIssuer.Issue(user, familyId, now);
         if (accessToken.ExpiresAt <= now || accessToken.ExpiresAt > now.Add(AccessTokenLifetimeLimit))
         {
             throw new InvalidOperationException("Access token issuer returned an invalid expiration.");
@@ -201,6 +243,7 @@ public sealed class AuthenticationService(
             accessToken.Value,
             accessToken.ExpiresAt,
             rawRefreshToken,
+            refreshTokenExpiresAt,
             ToResponse(user));
     }
 

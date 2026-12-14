@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
-  ArrowDownLeft, ArrowUpRight, Bell, ChevronDown, CircleHelp, House,
+  ArrowDownLeft, ArrowUpRight, Bell, CalendarDays, ChevronDown, CircleHelp, House,
   LayoutDashboard, LogOut, Menu, ReceiptText, Settings2, Sparkles, WalletCards, X,
 } from '@lucide/vue'
 import { useAuthStore } from '../stores/auth'
@@ -30,6 +30,7 @@ const navigation = [
     { name: 'expenses', label: 'Gastos', icon: ArrowUpRight },
     { name: 'incomes', label: 'Ingresos', icon: ArrowDownLeft },
     { name: 'budgets', label: 'Presupuestos', icon: WalletCards },
+    { name: 'recurring-expenses', label: 'Gastos recurrentes', icon: CalendarDays },
   ] },
   { label: 'HERRAMIENTAS', items: [
     { name: 'ocr', label: 'Leer un ticket', icon: ReceiptText, badge: 'OCR' },

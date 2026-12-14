@@ -6,6 +6,7 @@ import RegisterView from '../views/RegisterView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import TransactionsView from '../views/TransactionsView.vue'
 import BudgetsView from '../views/BudgetsView.vue'
+import RecurringExpensesView from '../views/RecurringExpensesView.vue'
 import OcrView from '../views/OcrView.vue'
 import SettingsView from '../views/SettingsView.vue'
 
@@ -22,6 +23,7 @@ const router = createRouter({
         { path: 'gastos', name: 'expenses', component: TransactionsView, props: { kind: 'expense' } },
         { path: 'ingresos', name: 'incomes', component: TransactionsView, props: { kind: 'income' } },
         { path: 'presupuestos', name: 'budgets', component: BudgetsView },
+        { path: 'gastos-recurrentes', name: 'recurring-expenses', component: RecurringExpensesView },
         { path: 'ocr', name: 'ocr', component: OcrView },
         { path: 'configuracion', name: 'settings', component: SettingsView },
       ],

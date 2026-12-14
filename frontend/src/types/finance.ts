@@ -34,6 +34,26 @@ export interface Expense {
   notes: string | null
   createdByMemberId: string
   items?: ExpenseItem[] | null
+  recurringExpenseId?: string | null
+}
+
+export type RecurringExpenseFrequency = 'Monthly' | 'Quarterly' | 'Semiannual' | 'Annual'
+export type RecurringExpenseStatus = 'Active' | 'Paused' | 'Finished'
+
+export interface RecurringExpense {
+  id: string
+  householdId: string
+  categoryId: string
+  amount: number
+  currencyCode: string
+  frequency: RecurringExpenseFrequency
+  startDate: string
+  nextOccurrenceOn: string | null
+  endDate: string | null
+  status: RecurringExpenseStatus
+  description: string | null
+  merchant: string | null
+  createdAt: string
 }
 
 export interface ExpenseItem {

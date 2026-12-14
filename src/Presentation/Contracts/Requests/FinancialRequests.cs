@@ -90,6 +90,33 @@ public sealed record SaveExpenseRequest
     public string? Notes { get; init; }
 }
 
+/// <summary>Datos para crear o actualizar un gasto recurrente.</summary>
+public sealed record SaveRecurringExpenseRequest
+{
+    [Required]
+    public Guid CategoryId { get; init; }
+
+    [Range(typeof(decimal), "0.01", "999999999999.99")]
+    public decimal Amount { get; init; }
+
+    [Required, RegularExpression("^[A-Za-z]{3}$")]
+    public required string CurrencyCode { get; init; }
+
+    [Required, RegularExpression("^(?i:Monthly|Quarterly|Semiannual|Annual)$")]
+    public required string Frequency { get; init; }
+
+    [Required]
+    public required DateOnly StartDate { get; init; }
+
+    public DateOnly? EndDate { get; init; }
+
+    [StringLength(2000)]
+    public string? Description { get; init; }
+
+    [StringLength(160)]
+    public string? Merchant { get; init; }
+}
+
 /// <summary>Datos para crear o editar un ingreso.</summary>
 public sealed record SaveIncomeRequest
 {
