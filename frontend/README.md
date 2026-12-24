@@ -27,7 +27,7 @@ Las pruebas Vitest cubren autenticación, registro de gastos, presupuestos, gast
 
 ## Docker y HTTPS
 
-Compose sirve la aplicación mediante HTTPS en `https://localhost:8081` por defecto. El contenedor genera un certificado autofirmado para desarrollo en `certs/`; el navegador mostrará una advertencia de confianza. Sustituye `certs/tls.crt` y `certs/tls.key` por un certificado válido para el dominio antes de desplegar públicamente.
+Compose sirve la aplicación mediante HTTPS en `https://localhost:8081` por defecto. Antes de iniciar Compose, coloca un certificado TLS y su clave privada en `certs/tls.crt` y `certs/tls.key`. Compose no genera certificados autofirmados; usa un certificado confiable por los clientes, especialmente en despliegues públicos.
 
 La API solo es accesible desde la red interna de Docker y Nginx reenvía `/api` por HTTPS al navegador. No publiques directamente el puerto de la API.
 

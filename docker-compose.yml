@@ -62,12 +62,8 @@ services:
       - -c
       - |
         if [ ! -s /etc/nginx/certs/tls.crt ] || [ ! -s /etc/nginx/certs/tls.key ]; then
-          openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-            -keyout /etc/nginx/certs/tls.key \
-            -out /etc/nginx/certs/tls.crt \
-            -subj "/CN=localhost" \
-            -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
-          chmod 600 /etc/nginx/certs/tls.key
+          echo "TLS certificate and key are required in ./certs (tls.crt, tls.key)." >&2
+          exit 1
         fi
         exec nginx -g "daemon off;"
     networks:
